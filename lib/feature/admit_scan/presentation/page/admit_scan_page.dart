@@ -48,6 +48,7 @@ class AdmitScanPage extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 30.h),
               child: Column(
                 children: [
+                  // for scanner header
                   const ScanHeader(),
 
                   30.verticalSpace,
