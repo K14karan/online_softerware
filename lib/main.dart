@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app/app.dart';
 
 void main() {
-  runApp(const ExamKiosk ());
+  runApp(const ExamKiosk ()); 
 }
 
 

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
+import '../admit_scan/presentation/page/admit_scan_page.dart';
+
 class PaperSubmissionScreen extends StatefulWidget {
   const PaperSubmissionScreen({super.key});
 
@@ -317,7 +319,7 @@ class _SubmissionConfirmedCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xff0F1E12),
         borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xff22C55E).withOpacity(0.4)),
+        border: Border.all(color: const Color(0xff22C55E).withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -366,7 +368,13 @@ class _LogoutButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ElevatedButton.icon(
       onPressed: () {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AdmitScanPage(),
+          ),
+              (route) => false,
+        );
       },
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xffDC2626),

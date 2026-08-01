@@ -7,31 +7,53 @@ import 'package:online_exam/feature/fingerPrint/finger_print.dart';
 import '../../core/constant/app_colors.dart';
 import 'model/candidate_model.dart';
 import 'widget/profile_card.dart';
+import 'dart:convert';
 
-class CandidateDetailsScreen extends StatelessWidget {
+class CandidateDetailsScreen extends StatefulWidget {
   final bool isSubmitting;
   final String qrData;
-  CandidateDetailsScreen({super.key, this.isSubmitting = false, required this.qrData});
-
-  final CandidateModel candidate = CandidateModel(
-    image:
-    "https://i.pravatar.cc/300",
-    name: "Pankaj Kumar Bharti",
-    rollNo: "0411026789",
-    category: "OBC",
-    gender: "Male",
-    examination: "UPSC Civil Services Prelims 2026",
-    subject: "General Studies Paper I & II",
-    dob: "12 March 1998",
-    centre: "Government Polytechnic College, Delhi",
-    room: "Room 204 - Block B",
-    contact: "+91 9876543210",
-    reportingTime: "08:30 AM",
-    examTime: "09:00 AM - 11:00 AM",
-  );
+  const CandidateDetailsScreen({
+    super.key,
+    this.isSubmitting = false,
+    required this.qrData,
+  });
 
   @override
+  State<CandidateDetailsScreen> createState() => _CandidateDetailsScreenState();
+}
+
+class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
+  bool isLoading = true;
+  CandidateModel? candidate;
+
+  @override
+  void initState() {
+    super.initState();
+    loadCandidate();
+  }
+
+  Future<void> loadCandidate() async {
+    await Future.delayed(const Duration(seconds: 2));
+
+    candidate = CandidateModel.fromJson(
+      jsonDecode(widget.qrData),
+    );
+    print("QR Data: ${widget.qrData}");
+    print("Decoded: $candidate");
+    print("Type: ${candidate.runtimeType}");
+    setState(() {
+      isLoading = false;
+    });
+  }
+  @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -39,7 +61,7 @@ class CandidateDetailsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           child: Column(
             children: [
-               Text(
+              Text(
                 "Candidate Details",
                 style: TextStyle(
                   color: Colors.white,
@@ -47,16 +69,13 @@ class CandidateDetailsScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-               SizedBox(height: 8.sp),
-               Text(
+              SizedBox(height: 8.sp),
+              Text(
                 "Verify your details before proceeding",
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 80.sp
-                ),
+                style: TextStyle(color: Colors.white70, fontSize: 80.sp),
               ),
               const SizedBox(height: 25),
-              ProfileCard(candidate: candidate),
+              ProfileCard(candidate: candidate!),
               const SizedBox(height: 20),
               GridView.count(
                 crossAxisCount: 2,
@@ -68,34 +87,19 @@ class CandidateDetailsScreen extends StatelessWidget {
                 children: [
                   DetailCard(
                     title: "Examination",
-                    value: candidate.examination,
+                    value: candidate!.examination,
                   ),
-                  DetailCard(
-                    title: "Subject",
-                    value: candidate.subject,
-                  ),
-                  DetailCard(
-                    title: "Date of Birth",
-                    value: candidate.dob,
-                  ),
-                  DetailCard(
-                    title: "Exam Centre",
-                    value: candidate.centre,
-                  ),
-                  DetailCard(
-                    title: "Room Allotted",
-                    value: candidate.room,
-                  ),
-                  DetailCard(
-                    title: "Contact",
-                    value: candidate.contact,
-                  ),
+                  DetailCard(title: "Subject", value: candidate!.subject),
+                  DetailCard(title: "Date of Birth", value: candidate!.dob),
+                  DetailCard(title: "Exam Centre", value: candidate!.centre),
+                  DetailCard(title: "Room Allotted", value: candidate!.room),
+                  DetailCard(title: "Contact", value: candidate!.contact),
                 ],
               ),
               const SizedBox(height: 20),
               ExamScheduleCard(
-                reporting: candidate.reportingTime,
-                exam: candidate.examTime,
+                reporting: candidate!.reportingTime,
+                exam: candidate!.examTime,
               ),
               const SizedBox(height: 25),
               CustomButton(
@@ -103,10 +107,10 @@ class CandidateDetailsScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => FingerprintScreen(isSubmitting: isSubmitting),
+                      builder: (_) =>
+                          FingerprintScreen(isSubmitting: widget.isSubmitting),
                     ),
                   );
-
                 },
               ),
             ],

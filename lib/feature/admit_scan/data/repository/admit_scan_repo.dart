@@ -1,23 +1,4 @@
-//
-// import '../model/candidate_model.dart';
-//
-// class AdmitScanRepository {
-//   final AdmitScanApi api;
-//
-//   AdmitScanRepository({
-//     required this.api,
-//   });
-//
-//   Future<CandidateModel> verifyQRCode(String qrCode) async {
-//     try {
-//       final response = await api.verifyQRCode(qrCode);
-//
-//       return CandidateModel.fromJson(response);
-//     } catch (e) {
-//       rethrow;
-//     }
-//   }
-// }
+
 import '../model/candidate_model.dart';
 
 class AdmitScanRepository {
@@ -26,7 +7,7 @@ class AdmitScanRepository {
 
     return CandidateModel(
       id: "1",
-      name: "Pankaj Kumar Bharti",
+      name: "Pankaj Kumar",
       rollNo: qrCode,
       category: "OBC",
       gender: "Male",

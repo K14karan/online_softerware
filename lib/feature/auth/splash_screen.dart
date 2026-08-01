@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../admit_scan/presentation/page/admit_scan_page.dart';
+import '../face_recognition/face_recognition_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -47,8 +48,10 @@ class _SplashScreenState extends State<SplashScreen>
         context,
         MaterialPageRoute(
           builder: (_) =>
-              AdmitScanPage(),
+               AdmitScanPage(),
+          // FaceRecognitionScreen()
         ),
+
       );
     });
   }

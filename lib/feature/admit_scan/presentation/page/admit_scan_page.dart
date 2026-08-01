@@ -53,7 +53,7 @@ class AdmitScanPage extends StatelessWidget {
 
                   30.verticalSpace,
 
-                  const QRScanCard(isSubmitting: true),
+                  QRScanCard(isSubmitting: isSubmitting),
 
                   20.verticalSpace,
 

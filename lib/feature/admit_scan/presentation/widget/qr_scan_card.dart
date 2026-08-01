@@ -71,13 +71,14 @@ class _QRScanCardState extends State<QRScanCard>
                 return QRView(
                   key: qrKey,
                   onQRViewCreated: _onQRViewCreated,
+                  cameraFacing: CameraFacing.front,
                   overlay: QrScannerOverlayShape(
                     borderColor: Colors.redAccent,
                     borderRadius: 18,
                     borderWidth: 5,
                     borderLength: 30,
                     cutOutSize: cutOut,
-                    overlayColor: Colors.black.withOpacity(.45),
+                    overlayColor: Colors.black.withValues(alpha: .45),
                   ),
                 );
               },
@@ -97,7 +98,7 @@ class _QRScanCardState extends State<QRScanCard>
                           color: const Color(0xff2F6BFF),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xff2F6BFF).withOpacity(.8),
+                              color: const Color(0xff2F6BFF).withValues(alpha: .8),
                               blurRadius: 12,
                               spreadRadius: 2,
                             ),

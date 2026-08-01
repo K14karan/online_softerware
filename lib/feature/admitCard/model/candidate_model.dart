@@ -28,4 +28,22 @@ class CandidateModel {
     required this.reportingTime,
     required this.examTime,
   });
+
+  factory CandidateModel.fromJson(Map<String, dynamic> json) {
+    return CandidateModel(
+      image: json['image'] ?? '',
+      name: json['name'] ?? '',
+      rollNo: json['rollNo'] ?? '',
+      category: json['category'] ?? '',
+      gender: json['gender'] ?? '',
+      examination: json['examination'] ?? '',
+      subject: json['subject'] ?? '',
+      dob: json['dob'] ?? '',
+      centre: json['centre'] ?? '',
+      room: json['room'] ?? '',
+      contact: json['contact'] ?? '',
+      reportingTime: json['reportingTime'] ?? '',
+      examTime: json['examTime'] ?? '',
+    );
+  }
 }
