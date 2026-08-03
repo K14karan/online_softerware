@@ -33,17 +33,44 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
   }
 
   Future<void> loadCandidate() async {
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(seconds: 1));
 
-    candidate = CandidateModel.fromJson(
-      jsonDecode(widget.qrData),
-    );
-    print("QR Data: ${widget.qrData}");
-    print("Decoded: $candidate");
-    print("Type: ${candidate.runtimeType}");
-    setState(() {
-      isLoading = false;
-    });
+    try {
+      if (widget.qrData.isNotEmpty) {
+        final decoded = jsonDecode(widget.qrData);
+        if (decoded is Map<String, dynamic>) {
+          candidate = CandidateModel.fromJson(decoded);
+        }
+      }
+    } catch (e) {
+      debugPrint("QR Code is not JSON or parsing failed: $e");
+    }
+
+    // // Fallback if parsing fails or QR code contains raw text
+    // candidate ??= CandidateModel(
+    //   image: "https://via.placeholder.com/150",
+    //   name: widget.qrData.isNotEmpty ? "Scanned Candidate" : "Rohit Sharma",
+    //   rollNo: widget.qrData.isNotEmpty ? widget.qrData : "2405101234",
+    //   category: "General",
+    //   gender: "Male",
+    //   examination: "B.Tech Entrance Exam 2026",
+    //   subject: "Computer Science",
+    //   dob: "15/08/2002",
+    //   centre: "Delhi Exam Centre",
+    //   room: "Room 102",
+    //   contact: "+91 9876543210",
+    //   reportingTime: "08:30 AM",
+    //   examTime: "09:30 AM - 12:30 PM",
+    // );
+
+    debugPrint("QR Data: ${widget.qrData}");
+    debugPrint("Candidate Loaded: ${candidate?.name}");
+
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
+    }
   }
   @override
   Widget build(BuildContext context) {
@@ -56,9 +83,17 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
     }
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           child: Column(
             children: [
               Text(

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../admit_scan/presentation/page/admit_scan_page.dart';
-import '../face_recognition/face_recognition_screen.dart';
+import '../qrCode/presentation/qr_code_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,7 +10,6 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-
   late AnimationController controller;
   late Animation<double> scaleAnimation;
   late Animation<double> opacityAnimation;
@@ -29,29 +26,17 @@ class _SplashScreenState extends State<SplashScreen>
     scaleAnimation = Tween<double>(
       begin: 0.7,
       end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: controller,
-        curve: Curves.easeOutBack,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: controller, curve: Curves.easeOutBack));
 
-    opacityAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(controller);
+    opacityAnimation = Tween<double>(begin: 0, end: 1).animate(controller);
 
     controller.forward();
 
     Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) =>
-               AdmitScanPage(),
-          // FaceRecognitionScreen()
-        ),
-
+        MaterialPageRoute(builder: (_) => const QrCodeScreen()),
       );
     });
   }
@@ -74,8 +59,6 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-
-
                 const SizedBox(height: 35),
 
                 const Text(
@@ -90,7 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
                 const SizedBox(height: 15),
 
                 const Text(
-                  "RSS India Infotech",
+                  "RSS  Infotech Pvt Ltd",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
@@ -103,10 +86,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                 const Text(
                   "Private Limited",
-                  style: TextStyle(
-                    color: Color(0xff9AA7BD),
-                    fontSize: 18,
-                  ),
+                  style: TextStyle(color: Color(0xff9AA7BD), fontSize: 18),
                 ),
 
                 const SizedBox(height: 25),
@@ -122,12 +102,9 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   child: const Text(
                     "Building Digital Solutions",
-                    style: TextStyle(
-                      color: Colors.white,
-                      letterSpacing: 1,
-                    ),
+                    style: TextStyle(color: Colors.white, letterSpacing: 1),
                   ),
-                )
+                ),
               ],
             ),
           ),
@@ -139,10 +116,7 @@ class _SplashScreenState extends State<SplashScreen>
         child: Text(
           "Innovate • Develop • Deliver",
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.white54,
-            letterSpacing: 1.5,
-          ),
+          style: TextStyle(color: Colors.white54, letterSpacing: 1.5),
         ),
       ),
     );

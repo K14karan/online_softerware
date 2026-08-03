@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
+import 'package:online_exam/feature/qrCode/presentation/qr_code_screen.dart';
 
-import '../admit_scan/presentation/page/admit_scan_page.dart';
+
 
 class PaperSubmissionScreen extends StatefulWidget {
   const PaperSubmissionScreen({super.key});
@@ -371,7 +372,7 @@ class _LogoutButton extends StatelessWidget {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (_) => const AdmitScanPage(),
+            builder: (_) => const QrCodeScreen(),
           ),
               (route) => false,
         );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
-import 'package:online_exam/feature/admit_scan/presentation/page/admit_scan_page.dart';
+import 'package:online_exam/feature/qrCode/presentation/qr_code_screen.dart';
+
 
 class PhysicalExamScreen extends StatelessWidget {
   const PhysicalExamScreen({super.key});
@@ -450,7 +451,7 @@ class _SubmitButton extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => const AdmitScanPage(isSubmitting: true),
+              builder: (_) => const QrCodeScreen(isSubmitting: true),
             ),
           );
         },

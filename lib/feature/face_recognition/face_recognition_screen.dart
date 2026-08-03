@@ -1,88 +1,54 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:online_exam/feature/printer/printing_screen.dart';
 
+import 'bloc/face_recognition_bloc.dart';
+import 'bloc/face_recognition_event.dart';
+import 'bloc/face_recognition_state.dart';
 import 'widget/face_detector_widget.dart';
 import 'widget/face_painter.dart';
-
 import '../printer/paper_submission_screen.dart';
 
-class FaceRecognitionScreen extends StatefulWidget {
+class FaceRecognitionScreen extends StatelessWidget {
   final bool isSubmitting;
 
   const FaceRecognitionScreen({super.key, this.isSubmitting = false});
 
   @override
-  State<FaceRecognitionScreen> createState() => _FaceRecognitionScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider<FaceRecognitionBloc>(
+      create: (context) => FaceRecognitionBloc()..add(const StartFaceScanEvent()),
+      child: FaceRecognitionView(isSubmitting: isSubmitting),
+    );
+  }
 }
 
-class _FaceRecognitionScreenState extends State<FaceRecognitionScreen>
-    with SingleTickerProviderStateMixin {
-  bool _scanning = true; // Auto-start camera
-  bool _matched = false;
+class FaceRecognitionView extends StatefulWidget {
+  final bool isSubmitting;
 
+  const FaceRecognitionView({super.key, required this.isSubmitting});
+
+  @override
+  State<FaceRecognitionView> createState() => _FaceRecognitionViewState();
+}
+
+class _FaceRecognitionViewState extends State<FaceRecognitionView>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnim;
-
-  // Checklist states
-  bool _faceDetected = false;
-  bool _livenessCheck = false;
-  bool _identityMatch = false;
 
   @override
   void initState() {
     super.initState();
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 1000),
     )..repeat(reverse: true);
 
-    _pulseAnim = Tween<double>(begin: 1.0, end: 1.06).animate(
+    _pulseAnim = Tween<double>(begin: 1.0, end: 1.05).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
-  }
-
-  void _processFaces(List<Face> faces) {
-    if (!_scanning || _matched || faces.isEmpty) return;
-
-    final face = faces.first;
-
-    if (!_faceDetected) {
-      setState(() => _faceDetected = true);
-    }
-
-    // Simple liveness check: eyes open or smiling
-    bool isSmiling = face.smilingProbability != null && face.smilingProbability! > 0.6;
-    bool eyesOpen = (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! > 0.6) || 
-                    (face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! > 0.6);
-
-    if (_faceDetected && !_livenessCheck && (isSmiling || eyesOpen)) {
-       setState(() => _livenessCheck = true);
-    }
-
-    // Mock identity match after liveness is true
-    if (_livenessCheck && !_identityMatch) {
-      setState(() {
-        _identityMatch = true;
-        _matched = true;
-      });
-      _pulseController.stop();
-
-      Future.delayed(const Duration(milliseconds: 1200), () {
-        if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => widget.isSubmitting
-                ? const PaperSubmissionScreen()
-                : const PrintingScreen(),
-          ),
-        );
-      });
-    }
   }
 
   @override
@@ -93,92 +59,170 @@ class _FaceRecognitionScreenState extends State<FaceRecognitionScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xff081B3B),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 70.w, vertical: 25.h),
-          child: Column(
-            children: [
-              SizedBox(height: 20.h),
-
-              // ── Title ──
-              Text(
-                'Face Recognition',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 100.sp,
-                  fontWeight: FontWeight.bold,
-                ),
+    return BlocListener<FaceRecognitionBloc, FaceRecognitionState>(
+      listener: (context, state) {
+        if (state is FaceRecognitionSuccess) {
+          _pulseController.stop();
+          Future.delayed(const Duration(milliseconds: 1200), () {
+            if (!context.mounted) return;
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => widget.isSubmitting
+                    ? const PaperSubmissionScreen()
+                    : const PrintingScreen(),
               ),
+            );
+          });
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xff061731),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: 40.w, vertical: 20.h),
+            child: Column(
+              children: [
+                SizedBox(height: 10.h),
 
-              SizedBox(height: 8.h),
-
-              Text(
-                'Look directly at the camera',
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 70.sp,
-                ),
-              ),
-
-              SizedBox(height: 35.h),
-
-              // ── Camera Card ──
-              _CameraCard(
-                scanning: _scanning,
-                matched: _matched,
-                pulseAnim: _pulseAnim,
-                onFacesDetected: _processFaces,
-              ),
-
-              SizedBox(height: 22.h),
-
-              // ── Checklist ──
-              _ChecklistCard(
-                faceDetected: _faceDetected,
-                livenessCheck: _livenessCheck,
-                identityMatch: _identityMatch,
-              ),
-
-              SizedBox(height: 18.h),
-
-              // ── Tip Card ──
-              _TipCard(),
-
-              SizedBox(height: 28.h),
-
-              // ── Button (Removed for auto-start) ──
-
-              if (_matched)
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(vertical: 16.h),
-                  decoration: BoxDecoration(
-                    color: const Color(0xff0F2A1A),
-                    borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(color: const Color(0xff22C55E)),
+                // ── Title ──
+                Text(
+                  'Biometric Face Verification',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 90.sp,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.check_circle_outline,
-                          color: const Color(0xff22C55E), size: 60.sp),
-                      SizedBox(width: 10.w),
-                      Text(
-                        'Face matched successfully!',
-                        style: TextStyle(
-                          color: const Color(0xff22C55E),
-                          fontSize: 72.sp,
-                          fontWeight: FontWeight.bold,
+                ),
+
+                SizedBox(height: 6.h),
+
+                Text(
+                  'Align your face within the scanner frame',
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 60.sp,
+                  ),
+                ),
+
+                SizedBox(height: 25.h),
+
+                // ── Live Guidance Status Pill ──
+                const _GuidanceBanner(),
+
+                SizedBox(height: 20.h),
+
+                // ── Camera Card ──
+                _CameraCard(pulseAnim: _pulseAnim),
+
+                SizedBox(height: 22.h),
+
+                // ── Verification Checklist ──
+                BlocBuilder<FaceRecognitionBloc, FaceRecognitionState>(
+                  builder: (context, state) {
+                    return _ChecklistCard(
+                      faceDetected: state.faceDetected,
+                      livenessCheck: state.livenessCheck,
+                      identityMatch: state.identityMatch,
+                    );
+                  },
+                ),
+
+                SizedBox(height: 18.h),
+
+                // ── Tip / Retry Actions ──
+                BlocBuilder<FaceRecognitionBloc, FaceRecognitionState>(
+                  builder: (context, state) {
+                    if (state is FaceRecognitionFailure) {
+                      return Column(
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 20.w),
+                            decoration: BoxDecoration(
+                              color: const Color(0xff3B1219),
+                              borderRadius: BorderRadius.circular(14.r),
+                              border: Border.all(color: const Color(0xffEF4444)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.error_outline, color: const Color(0xffEF4444), size: 60.sp),
+                                SizedBox(width: 12.w),
+                                Expanded(
+                                  child: Text(
+                                    state.error,
+                                    style: TextStyle(
+                                      color: const Color(0xffEF4444),
+                                      fontSize: 60.sp,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: 15.h),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xff2F6BFF),
+                              padding: EdgeInsets.symmetric(horizontal: 40.w, vertical: 15.h),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                            ),
+                            onPressed: () {
+                              context.read<FaceRecognitionBloc>().add(RetryFaceScanEvent());
+                            },
+                            icon: const Icon(Icons.refresh, color: Colors.white),
+                            label: Text(
+                              "Retry Verification",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 65.sp,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    if (state is FaceRecognitionSuccess) {
+                      return Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(vertical: 16.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff0F2A1A),
+                          borderRadius: BorderRadius.circular(14.r),
+                          border: Border.all(color: const Color(0xff22C55E)),
                         ),
-                      ),
-                    ],
-                  ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.check_circle,
+                                color: const Color(0xff22C55E), size: 65.sp),
+                            SizedBox(width: 10.w),
+                            Text(
+                              'Verified! Redirecting...',
+                              style: TextStyle(
+                                color: const Color(0xff22C55E),
+                                fontSize: 70.sp,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return _TipCard();
+                  },
                 ),
 
-              SizedBox(height: 20.h),
-            ],
+                SizedBox(height: 20.h),
+              ],
+            ),
           ),
         ),
       ),
@@ -187,150 +231,208 @@ class _FaceRecognitionScreenState extends State<FaceRecognitionScreen>
 }
 
 // ─────────────────────────────────────────
-// Camera Card
+// Guidance Banner Widget
 // ─────────────────────────────────────────
-class _CameraCard extends StatefulWidget {
-  final bool scanning;
-  final bool matched;
-  final Animation<double> pulseAnim;
-  final Function(List<Face> faces) onFacesDetected;
-
-  const _CameraCard({
-    required this.scanning,
-    required this.matched,
-    required this.pulseAnim,
-    required this.onFacesDetected,
-  });
-
-  @override
-  State<_CameraCard> createState() => _CameraCardState();
-}
-
-class _CameraCardState extends State<_CameraCard> {
-  List<Face> _faces = [];
-  Size? _imageSize;
-  InputImageRotation? _rotation;
+class _GuidanceBanner extends StatelessWidget {
+  const _GuidanceBanner();
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = widget.matched
-        ? const Color(0xff22C55E)
-        : widget.scanning
-            ? const Color(0xff2F6BFF)
-            : Colors.white24;
+    return BlocBuilder<FaceRecognitionBloc, FaceRecognitionState>(
+      builder: (context, state) {
+        Color statusColor = const Color(0xff2F6BFF);
+        IconData iconData = Icons.center_focus_weak;
 
-    final bgColor = widget.matched
-        ? const Color(0xff0F2A1A)
-        : const Color(0xff2A3F61);
+        if (state is FaceRecognitionSuccess) {
+          statusColor = const Color(0xff22C55E);
+          iconData = Icons.verified_user;
+        } else if (state is FaceRecognitionFailure) {
+          statusColor = const Color(0xffEF4444);
+          iconData = Icons.gpp_bad;
+        } else if (state.scanProgress > 0) {
+          statusColor = const Color(0xff00F2FE);
+          iconData = Icons.sync;
+        }
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(50.w),
-      decoration: BoxDecoration(
-        color: const Color(0xff1A2A45),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Column(
-        children: [
-          // Face oval area
-          AnimatedBuilder(
-            animation: widget.pulseAnim,
-            builder: (context, child) {
-              return Transform.scale(
-                scale: widget.scanning && !widget.matched ? widget.pulseAnim.value : 1.0,
-                child: child,
-              );
-            },
-            child: Container(
-              width: double.infinity,
-              height: 400.h,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(56.r),
-                border: Border.all(color: borderColor, width: 2),
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
+          decoration: BoxDecoration(
+            color: const Color(0xff0E2447),
+            borderRadius: BorderRadius.circular(16.r),
+            border: Border.all(color: statusColor.withValues(alpha: 0.5), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: statusColor.withValues(alpha: 0.15),
+                blurRadius: 10,
+                spreadRadius: 2,
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(54.r),
-                child: widget.matched
-                    ? Center(
-                        child: Icon(Icons.check_circle_outline,
-                            color: const Color(0xff22C55E), size: 300.sp))
-                    : Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (widget.scanning)
-                            FaceDetectorWidget(
-                              onFacesDetected: (faces, imageSize, rotation) {
-                                if (!mounted) return;
-                                setState(() {
-                                  _faces = faces;
-                                  _imageSize = imageSize;
-                                  _rotation = rotation;
-                                });
-                                widget.onFacesDetected(faces);
-                              },
-                              customOverlay: (controller) {
-                                if (_imageSize == null || _faces.isEmpty || _rotation == null) {
-                                  return const SizedBox.shrink();
-                                }
-                                return CustomPaint(
-                                  painter: FacePainter(
-                                    _faces,
-                                    _imageSize!,
-                                    _rotation!,
-                                    controller.description.lensDirection,
-                                  ),
-                                );
-                              },
-                            )
-                          else
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                // Oval face guide
-                                Container(
-                                  width: 200.w,
-                                  height: 280.w,
-                                  decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.white38, width: 1.5),
-                                    borderRadius: BorderRadius.circular(120.r),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.camera_alt_outlined,
-                                      color: Colors.white38,
-                                      size: 120.sp,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(iconData, color: statusColor, size: 55.sp),
+                  SizedBox(width: 10.w),
+                  Flexible(
+                    child: Text(
+                      state.statusMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 62.sp,
+                        fontWeight: FontWeight.w600,
                       ),
+                    ),
+                  ),
+                ],
               ),
-            ),
+              if (state.scanProgress > 0 && state is! FaceRecognitionSuccess && state is! FaceRecognitionFailure) ...[
+                SizedBox(height: 10.h),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10.r),
+                  child: LinearProgressIndicator(
+                    value: state.scanProgress,
+                    backgroundColor: Colors.white12,
+                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                    minHeight: 6.h,
+                  ),
+                ),
+              ],
+            ],
           ),
-
-          SizedBox(height: 18.h),
-
-          Text(
-            widget.matched
-                ? 'Face matched successfully!'
-                : 'Center your face in the oval guide',
-            style: TextStyle(
-              color: widget.matched ? const Color(0xff22C55E) : Colors.white54,
-              fontSize: 65.sp,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 // ─────────────────────────────────────────
-// Checklist Card
+// Camera Card Widget
+// ─────────────────────────────────────────
+class _CameraCard extends StatelessWidget {
+  final Animation<double> pulseAnim;
+
+  const _CameraCard({required this.pulseAnim});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<FaceRecognitionBloc, FaceRecognitionState>(
+      builder: (context, state) {
+        final isSuccess = state is FaceRecognitionSuccess;
+        final isFailure = state is FaceRecognitionFailure;
+
+        final borderColor = isSuccess
+            ? const Color(0xff22C55E)
+            : isFailure
+                ? const Color(0xffEF4444)
+                : state.scanProgress > 0
+                    ? const Color(0xff00F2FE)
+                    : const Color(0xff2F6BFF);
+
+        final bgColor = isSuccess
+            ? const Color(0xff0F2A1A)
+            : isFailure
+                ? const Color(0xff2A1215)
+                : const Color(0xff162846);
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(35.w),
+          decoration: BoxDecoration(
+            color: const Color(0xff0E2243),
+            borderRadius: BorderRadius.circular(20.r),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Column(
+            children: [
+              AnimatedBuilder(
+                animation: pulseAnim,
+                builder: (context, child) {
+                  return Transform.scale(
+                    scale: (!isSuccess && !isFailure) ? pulseAnim.value : 1.0,
+                    child: child,
+                  );
+                },
+                child: Container(
+                  width: double.infinity,
+                  height: 380.h,
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(50.r),
+                    border: Border.all(color: borderColor, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: borderColor.withValues(alpha: 0.3),
+                        blurRadius: 15,
+                        spreadRadius: 3,
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(46.r),
+                    child: isSuccess
+                        ? Center(
+                            child: Icon(
+                              Icons.verified,
+                              color: const Color(0xff22C55E),
+                              size: 260.sp,
+                            ),
+                          )
+                        : isFailure
+                            ? Center(
+                                child: Icon(
+                                  Icons.cancel,
+                                  color: const Color(0xffEF4444),
+                                  size: 260.sp,
+                                ),
+                              )
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  FaceDetectorWidget(
+                                    onFacesDetected: (faces, imageSize, rotation) {
+                                      context.read<FaceRecognitionBloc>().add(
+                                            FacesDetectedEvent(
+                                              faces: faces,
+                                              imageSize: imageSize,
+                                              rotation: rotation,
+                                            ),
+                                          );
+                                    },
+                                    customOverlay: (controller) {
+                                      if (state.imageSize == null ||
+                                          state.faces.isEmpty ||
+                                          state.rotation == null) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return CustomPaint(
+                                        painter: FacePainter(
+                                          state.faces,
+                                          state.imageSize!,
+                                          state.rotation!,
+                                          controller.description.lensDirection,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Checklist Card Widget
 // ─────────────────────────────────────────
 class _ChecklistCard extends StatelessWidget {
   final bool faceDetected;
@@ -349,28 +451,28 @@ class _ChecklistCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(18.w),
       decoration: BoxDecoration(
-        color: const Color(0xff1A2A45),
-        borderRadius: BorderRadius.circular(14.r),
+        color: const Color(0xff0E2243),
+        borderRadius: BorderRadius.circular(16.r),
         border: Border.all(color: Colors.white12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'VERIFICATION  CHECKLIST',
+            'VERIFICATION  STATUS',
             style: TextStyle(
               color: Colors.white54,
-              fontSize: 58.sp,
+              fontSize: 55.sp,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.2,
             ),
           ),
           SizedBox(height: 14.h),
-          _CheckItem(label: 'Face Detected', done: faceDetected),
+          _CheckItem(label: 'Face Framing & Alignment', done: faceDetected),
           SizedBox(height: 10.h),
-          _CheckItem(label: 'Liveness Check', done: livenessCheck),
+          _CheckItem(label: 'Liveness & Anti-Spoofing', done: livenessCheck),
           SizedBox(height: 10.h),
-          _CheckItem(label: 'Identity Match', done: identityMatch),
+          _CheckItem(label: 'Candidate DB Feature Match', done: identityMatch),
         ],
       ),
     );
@@ -386,7 +488,7 @@ class _CheckItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 350),
       child: Row(
         key: ValueKey(done),
         children: [
@@ -400,7 +502,8 @@ class _CheckItem extends StatelessWidget {
             label,
             style: TextStyle(
               color: done ? const Color(0xff22C55E) : Colors.white60,
-              fontSize: 65.sp,
+              fontSize: 62.sp,
+              fontWeight: done ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
         ],
@@ -410,7 +513,7 @@ class _CheckItem extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────
-// Tip Card
+// Tip Card Widget
 // ─────────────────────────────────────────
 class _TipCard extends StatelessWidget {
   @override
@@ -419,22 +522,21 @@ class _TipCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: const Color(0xff1A2A45),
+        color: const Color(0xff0E2243),
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: Colors.white12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.visibility_outlined,
-              color: Colors.white38, size: 55.sp),
+          Icon(Icons.lightbulb_outline, color: Colors.amberAccent, size: 55.sp),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
-              'Ensure good lighting and remove glasses or face\ncoverings before scanning',
+              'Tip: Ensure proper lighting and look straight into camera for instant candidate verification.',
               style: TextStyle(
-                color: Colors.white54,
-                fontSize: 58.sp,
+                color: Colors.white60,
+                fontSize: 55.sp,
               ),
             ),
           ),

@@ -3,7 +3,7 @@ import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:online_exam/feature/auth/splash_screen.dart';
 
 import '../core/theme/theme.dart';
-import '../feature/admit_scan/presentation/page/admit_scan_page.dart';
+
 
 class ExamKiosk extends StatelessWidget {
   const ExamKiosk({super.key});
