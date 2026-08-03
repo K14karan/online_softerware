@@ -20,7 +20,7 @@ class ScanHeader extends StatelessWidget {
         8.verticalSpace,
 
         Text(
-          "Scan the QR code on your admit card",
+          "Place Admit Card on the Scanner Device",
           style: TextStyle(
             color: Colors.white70,
             fontSize: 75.sp,

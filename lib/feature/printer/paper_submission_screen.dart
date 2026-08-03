@@ -4,10 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:online_exam/feature/qrCode/presentation/qr_code_screen.dart';
 
-
+import 'service/receipt_printer_service.dart';
 
 class PaperSubmissionScreen extends StatefulWidget {
-  const PaperSubmissionScreen({super.key});
+  final String candidateName;
+  final String rollNo;
+  final String submissionId;
+
+  const PaperSubmissionScreen({
+    super.key,
+    this.candidateName = "Pankaj Kumar",
+    this.rollNo = "0411026789",
+    this.submissionId = "SBKL301Z",
+  });
 
   @override
   State<PaperSubmissionScreen> createState() => _PaperSubmissionScreenState();
@@ -16,6 +25,9 @@ class PaperSubmissionScreen extends StatefulWidget {
 class _PaperSubmissionScreenState extends State<PaperSubmissionScreen> {
   double _progress = 0.0;
   bool _completed = false;
+  bool _printed = false;
+  bool _isPrinting = false;
+  String? _lastPrintStatus;
   Timer? _timer;
 
   @override
@@ -33,9 +45,92 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen> {
           _progress = 1.0;
           _completed = true;
           timer.cancel();
+
+          // Auto-print thermal receipt on successful submission
+          if (!_printed) {
+            _printed = true;
+            _triggerReceiptPrint();
+          }
         }
       });
     });
+  }
+
+  void _triggerReceiptPrint() async {
+    if (!mounted || _isPrinting) return;
+
+    setState(() {
+      _isPrinting = true;
+      _lastPrintStatus = "Sending to printer...";
+    });
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: const [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+            ),
+            SizedBox(width: 12),
+            Expanded(child: Text("Sending Receipt to Thermal Printer...")),
+          ],
+        ),
+        backgroundColor: const Color(0xff2F6BFF),
+        duration: const Duration(seconds: 4),
+      ),
+    );
+
+    final result = await ReceiptPrinterService.printExamReceipt(
+      candidateName: widget.candidateName,
+      rollNo: widget.rollNo,
+      submissionId: widget.submissionId,
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    setState(() {
+      _isPrinting = false;
+      _lastPrintStatus = result.isSuccess ? "Print Success" : result.message;
+    });
+
+    if (result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(child: Text("Receipt Printed! (${result.message})")),
+            ],
+          ),
+          backgroundColor: const Color(0xff22C55E),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(child: Text(result.message)),
+            ],
+          ),
+          backgroundColor: const Color(0xffEF4444),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: "Retry",
+            textColor: Colors.white,
+            onPressed: _triggerReceiptPrint,
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -122,7 +217,55 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen> {
                   SizedBox(height: 20.h),
 
                   // ── Submission Confirmed Card ──
-                  if (_completed) _SubmissionConfirmedCard(),
+                  if (_completed) ...[
+                    _SubmissionConfirmedCard(
+                      candidateName: widget.candidateName,
+                      rollNo: widget.rollNo,
+                      submissionId: widget.submissionId,
+                    ),
+                    SizedBox(height: 20.h),
+
+                    // Manual Re-print button
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xff2F6BFF),
+                        padding: EdgeInsets.symmetric(horizontal: 40.w, vertical: 14.h),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      onPressed: _isPrinting ? null : _triggerReceiptPrint,
+                      icon: _isPrinting
+                          ? SizedBox(
+                              width: 50.w,
+                              height: 50.w,
+                              child: const CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Icon(Icons.print, color: Colors.white),
+                      label: Text(
+                        _isPrinting ? "Printing..." : "Print Receipt Again",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 62.sp,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+
+                    if (_lastPrintStatus != null) ...[
+                      SizedBox(height: 10.h),
+                      Text(
+                        _lastPrintStatus!,
+                        style: TextStyle(
+                          color: _lastPrintStatus!.contains("Success")
+                              ? const Color(0xff22C55E)
+                              : Colors.amberAccent,
+                          fontSize: 52.sp,
+                        ),
+                      ),
+                    ],
+                  ],
 
                   SizedBox(height: 30.h),
                 ],
@@ -306,13 +449,23 @@ class _CheckRow extends StatelessWidget {
 // Submission Confirmed Card
 // ─────────────────────────────────────────
 class _SubmissionConfirmedCard extends StatelessWidget {
+  final String candidateName;
+  final String rollNo;
+  final String submissionId;
+
+  const _SubmissionConfirmedCard({
+    required this.candidateName,
+    required this.rollNo,
+    required this.submissionId,
+  });
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final dateStr =
         '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}, '
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} '
-        '${now.hour < 12 ? 'am' : 'pm'}';
+        '${(now.hour % 12 == 0 ? 12 : now.hour % 12).toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} '
+        '${now.hour < 12 ? 'AM' : 'PM'}';
 
     return Container(
       width: double.infinity,
@@ -347,8 +500,18 @@ class _SubmissionConfirmedCard extends StatelessWidget {
           ),
           SizedBox(height: 8.h),
           Text(
-            'SubmissionID: SBKL301Z',
-            style: TextStyle(color: Colors.white70, fontSize: 65.sp),
+            'Candidate: $candidateName',
+            style: TextStyle(color: Colors.white, fontSize: 62.sp, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'Roll No: $rollNo',
+            style: TextStyle(color: Colors.white70, fontSize: 60.sp),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'SubmissionID: $submissionId',
+            style: TextStyle(color: const Color(0xff22C55E), fontSize: 62.sp, fontWeight: FontWeight.bold),
           ),
           SizedBox(height: 6.h),
           Text(
@@ -374,7 +537,7 @@ class _LogoutButton extends StatelessWidget {
           MaterialPageRoute(
             builder: (_) => const QrCodeScreen(),
           ),
-              (route) => false,
+          (route) => false,
         );
       },
       style: ElevatedButton.styleFrom(

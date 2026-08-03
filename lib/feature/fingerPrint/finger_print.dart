@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:online_exam/feature/fingerPrint/widget/finger_print_card.dart';
 import 'package:online_exam/feature/fingerPrint/widget/place_scan_card.dart';
-import 'package:online_exam/feature/fingerPrint/widget/scan_card.dart';
 
 class FingerprintScreen extends StatelessWidget {
   final bool isSubmitting;
