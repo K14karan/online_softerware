@@ -33,7 +33,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
   }
 
   Future<void> loadCandidate() async {
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.delayed(const Duration(milliseconds: 400));
 
     try {
       if (widget.qrData.isNotEmpty) {
@@ -46,22 +46,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
       debugPrint("QR Code is not JSON or parsing failed: $e");
     }
 
-    // // Fallback if parsing fails or QR code contains raw text
-    // candidate ??= CandidateModel(
-    //   image: "https://via.placeholder.com/150",
-    //   name: widget.qrData.isNotEmpty ? "Scanned Candidate" : "Rohit Sharma",
-    //   rollNo: widget.qrData.isNotEmpty ? widget.qrData : "2405101234",
-    //   category: "General",
-    //   gender: "Male",
-    //   examination: "B.Tech Entrance Exam 2026",
-    //   subject: "Computer Science",
-    //   dob: "15/08/2002",
-    //   centre: "Delhi Exam Centre",
-    //   room: "Room 102",
-    //   contact: "+91 9876543210",
-    //   reportingTime: "08:30 AM",
-    //   examTime: "09:30 AM - 12:30 PM",
-    // );
+
 
     debugPrint("QR Data: ${widget.qrData}");
     debugPrint("Candidate Loaded: ${candidate?.name}");
@@ -72,6 +57,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
       });
     }
   }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -81,6 +67,60 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
         ),
       );
     }
+
+    if (candidate == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.qr_code_scanner, color: Colors.amberAccent, size: 70),
+                const SizedBox(height: 16),
+                Text(
+                  "Invalid QR Code Data",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 80.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "Scanned Data:\n${widget.qrData}",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 60.sp,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xff2F6BFF),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
+                  label: const Text("Scan Again", style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(

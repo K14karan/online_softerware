@@ -44,7 +44,13 @@ class ProfileCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 42,
-            backgroundImage: NetworkImage(candidate.image),
+            backgroundColor: Colors.blueGrey.shade800,
+            backgroundImage: candidate.image.startsWith("http")
+                ? NetworkImage(candidate.image)
+                : null,
+            child: candidate.image.isEmpty || !candidate.image.startsWith("http")
+                ? const Icon(Icons.person, size: 42, color: Colors.white)
+                : null,
           ),
           const SizedBox(width: 18),
           Expanded(
