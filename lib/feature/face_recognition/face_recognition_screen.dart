@@ -1,33 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
-import 'package:online_exam/feature/printer/printing_screen.dart';
+import 'package:online_exam/feature/admitCard/model/candidate_model.dart';
+import 'package:online_exam/feature/printer/exam_action_screen.dart';
 
 import 'bloc/face_recognition_bloc.dart';
 import 'bloc/face_recognition_event.dart';
 import 'bloc/face_recognition_state.dart';
 import 'widget/face_detector_widget.dart';
 import 'widget/face_painter.dart';
-import '../printer/paper_submission_screen.dart';
 
 class FaceRecognitionScreen extends StatelessWidget {
   final bool isSubmitting;
+  final CandidateModel? candidate;
 
-  const FaceRecognitionScreen({super.key, this.isSubmitting = false});
+  const FaceRecognitionScreen({
+    super.key,
+    this.isSubmitting = false,
+    this.candidate,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<FaceRecognitionBloc>(
       create: (context) => FaceRecognitionBloc()..add(const StartFaceScanEvent()),
-      child: FaceRecognitionView(isSubmitting: isSubmitting),
+      child: FaceRecognitionView(
+        isSubmitting: isSubmitting,
+        candidate: candidate,
+      ),
     );
   }
 }
 
 class FaceRecognitionView extends StatefulWidget {
   final bool isSubmitting;
+  final CandidateModel? candidate;
 
-  const FaceRecognitionView({super.key, required this.isSubmitting});
+  const FaceRecognitionView({
+    super.key,
+    required this.isSubmitting,
+    this.candidate,
+  });
 
   @override
   State<FaceRecognitionView> createState() => _FaceRecognitionViewState();
@@ -37,6 +50,7 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnim;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -61,16 +75,15 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
   Widget build(BuildContext context) {
     return BlocListener<FaceRecognitionBloc, FaceRecognitionState>(
       listener: (context, state) {
-        if (state is FaceRecognitionSuccess) {
+        if (state is FaceRecognitionSuccess && !_hasNavigated) {
+          _hasNavigated = true;
           _pulseController.stop();
-          Future.delayed(const Duration(milliseconds: 1200), () {
-            if (!context.mounted) return;
+          Future.delayed(const Duration(milliseconds: 800), () {
+            if (!mounted || !context.mounted) return;
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
-                builder: (_) => widget.isSubmitting
-                    ? const PaperSubmissionScreen()
-                    : const PrintingScreen(),
+                builder: (_) => ExamActionScreen(candidate: widget.candidate),
               ),
             );
           });

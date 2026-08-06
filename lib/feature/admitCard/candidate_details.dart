@@ -182,8 +182,10 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          FingerprintScreen(isSubmitting: widget.isSubmitting),
+                      builder: (_) => FingerprintScreen(
+                        isSubmitting: widget.isSubmitting,
+                        candidate: candidate,
+                      ),
                     ),
                   );
                 },

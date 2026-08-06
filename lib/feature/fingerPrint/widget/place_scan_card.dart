@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
+import 'package:online_exam/feature/admitCard/model/candidate_model.dart';
 
 import '../../face_recognition/face_recognition_screen.dart';
 
 class PlaceScanButton extends StatelessWidget {
   final bool isSubmitting;
+  final CandidateModel? candidate;
 
-  const PlaceScanButton({super.key, this.isSubmitting = false});
+  const PlaceScanButton({
+    super.key,
+    this.isSubmitting = false,
+    this.candidate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,8 +30,10 @@ class PlaceScanButton extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) =>
-                  FaceRecognitionScreen(isSubmitting: isSubmitting),
+              builder: (_) => FaceRecognitionScreen(
+                isSubmitting: isSubmitting,
+                candidate: candidate,
+              ),
             ),
           );
         },

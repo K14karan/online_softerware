@@ -16,7 +16,7 @@ class PrinterCard extends StatelessWidget {
 
 
     return Container(
-      width: 380,
+      width: 1800.w,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: const Color(0xff1E2A3D),

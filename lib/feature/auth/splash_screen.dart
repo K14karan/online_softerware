@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:online_exam/feature/fingerPrint/finger_print.dart';
+import '../face_recognition/face_recognition_screen.dart';
 import '../qrCode/presentation/qr_code_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -36,6 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (!mounted) return;
       Navigator.push(
         context,
+        // MaterialPageRoute(builder: (_) => const FaceRecognitionScreen()),
         MaterialPageRoute(builder: (_) => const QrCodeScreen()),
       );
     });
@@ -73,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen>
                 const SizedBox(height: 15),
 
                 const Text(
-                  "RSS  Infotech Pvt Ltd",
+                  "RSS Infotech Pvt Ltd",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
