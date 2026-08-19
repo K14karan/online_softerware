@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
-import 'package:online_exam/feature/printer/physical_exam_screen.dart';
 import 'package:online_exam/feature/qrCode/presentation/qr_code_screen.dart';
 
 import 'action_button.dart';

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:online_exam/feature/admitCard/model/candidate_model.dart';
-import 'package:online_exam/feature/printer/exam_action_screen.dart';
+import 'package:online_exam/feature/iris/iris_scan_screen.dart';
 
 import 'bloc/face_recognition_bloc.dart';
 import 'bloc/face_recognition_event.dart';
@@ -83,7 +83,10 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
-                builder: (_) => ExamActionScreen(candidate: widget.candidate),
+                builder: (_) => IrisScanScreen(
+                  isSubmitting: widget.isSubmitting,
+                  candidate: widget.candidate,
+                ),
               ),
             );
           });

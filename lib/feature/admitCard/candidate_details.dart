@@ -8,6 +8,7 @@ import '../../core/constant/app_colors.dart';
 import 'model/candidate_model.dart';
 import 'widget/profile_card.dart';
 import 'dart:convert';
+import 'dart:io';
 
 class CandidateDetailsScreen extends StatefulWidget {
   final bool isSubmitting;
@@ -35,18 +36,50 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
   Future<void> loadCandidate() async {
     await Future.delayed(const Duration(milliseconds: 400));
 
-    try {
-      if (widget.qrData.isNotEmpty) {
-        final decoded = jsonDecode(widget.qrData);
+    final rawData = widget.qrData.trim();
+    if (rawData.isNotEmpty) {
+      // 1. Try direct JSON parsing
+      try {
+        final decoded = jsonDecode(rawData);
         if (decoded is Map<String, dynamic>) {
           candidate = CandidateModel.fromJson(decoded);
         }
+      } catch (e) {
+        debugPrint("QR Code is not direct JSON: $e");
       }
-    } catch (e) {
-      debugPrint("QR Code is not JSON or parsing failed: $e");
+
+      // 2. If qrData is a URL, try query parameters or HTTP GET
+      if (candidate == null && (rawData.startsWith('http://') || rawData.startsWith('https://'))) {
+        try {
+          final uri = Uri.parse(rawData);
+          if (uri.queryParameters.containsKey('data')) {
+            final decoded = jsonDecode(uri.queryParameters['data']!);
+            if (decoded is Map<String, dynamic>) {
+              candidate = CandidateModel.fromJson(decoded);
+            }
+          } else if (uri.queryParameters.containsKey('name')) {
+            candidate = CandidateModel.fromJson(uri.queryParameters);
+          }
+
+          // Try HTTP fetch if not extracted from query parameters
+          if (candidate == null) {
+            final client = HttpClient();
+            client.connectionTimeout = const Duration(seconds: 3);
+            final request = await client.getUrl(uri);
+            final response = await request.close();
+            if (response.statusCode == 200) {
+              final responseBody = await response.transform(utf8.decoder).join();
+              final decoded = jsonDecode(responseBody);
+              if (decoded is Map<String, dynamic>) {
+                candidate = CandidateModel.fromJson(decoded);
+              }
+            }
+          }
+        } catch (e) {
+          debugPrint("URL parsing/fetching failed: $e");
+        }
+      }
     }
-
-
 
     debugPrint("QR Data: ${widget.qrData}");
     debugPrint("Candidate Loaded: ${candidate?.name}");

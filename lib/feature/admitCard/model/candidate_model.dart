@@ -29,21 +29,52 @@ class CandidateModel {
     required this.examTime,
   });
 
+  factory CandidateModel.defaultCandidate() {
+    return CandidateModel(
+      image: "https://i.pravatar.cc/300",
+      name: "Testing Flutter",
+      rollNo: "0411026789",
+      category: "OBC",
+      gender: "Male",
+      examination: "UPSC Civil Services Prelims 2026",
+      subject: "General Studies Paper I & II",
+      dob: "12 March 1998",
+      centre: "Government Polytechnic College, Delhi",
+      room: "Room 204 - Block B",
+      contact: "+91 9876543210",
+      reportingTime: "08:30 AM",
+      examTime: "09:00 AM - 11:00 AM",
+    );
+  }
+
   factory CandidateModel.fromJson(Map<String, dynamic> json) {
     return CandidateModel(
-      image: json['image'] ?? '',
-      name: json['name'] ?? '',
-      rollNo: json['rollNo'] ?? '',
-      category: json['category'] ?? '',
-      gender: json['gender'] ?? '',
-      examination: json['examination'] ?? '',
-      subject: json['subject'] ?? '',
-      dob: json['dob'] ?? '',
-      centre: json['centre'] ?? '',
-      room: json['room'] ?? '',
-      contact: json['contact'] ?? '',
-      reportingTime: json['reportingTime'] ?? '',
-      examTime: json['examTime'] ?? '',
+      image: json['image']?.toString() ?? 'https://i.pravatar.cc/300',
+      name: json['name']?.toString() ?? '',
+      rollNo:
+          json['rollNo']?.toString() ??
+          json['roll_no']?.toString() ??
+          json['roll']?.toString() ??
+          '',
+      category: json['category']?.toString() ?? '',
+      gender: json['gender']?.toString() ?? '',
+      examination:
+          json['examination']?.toString() ?? json['exam']?.toString() ?? '',
+      subject: json['subject']?.toString() ?? '',
+      dob:
+          json['dob']?.toString() ??
+          json['dateOfBirth']?.toString() ??
+          json['date_of_birth']?.toString() ??
+          '',
+      centre: json['centre']?.toString() ?? json['center']?.toString() ?? '',
+      room: json['room']?.toString() ?? '',
+      contact: json['contact']?.toString() ?? json['phone']?.toString() ?? '',
+      reportingTime:
+          json['reportingTime']?.toString() ??
+          json['reporting_time']?.toString() ??
+          '',
+      examTime:
+          json['examTime']?.toString() ?? json['exam_time']?.toString() ?? '',
     );
   }
 }
