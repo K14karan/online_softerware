@@ -4,6 +4,7 @@ import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:online_exam/feature/admitCard/model/candidate_model.dart';
 import 'package:online_exam/feature/iris/iris_scan_screen.dart';
 
+import '../../core/services/voice_service.dart';
 import 'bloc/face_recognition_bloc.dart';
 import 'bloc/face_recognition_event.dart';
 import 'bloc/face_recognition_state.dart';
@@ -55,6 +56,7 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
   @override
   void initState() {
     super.initState();
+    VoiceService.instance.play(VoiceService.faceScan, owner: this);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
@@ -67,6 +69,7 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
 
   @override
   void dispose() {
+    VoiceService.instance.stop(owner: this);
     _pulseController.dispose();
     super.dispose();
   }
@@ -77,6 +80,7 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
       listener: (context, state) {
         if (state is FaceRecognitionSuccess && !_hasNavigated) {
           _hasNavigated = true;
+          VoiceService.instance.stop(owner: this);
           _pulseController.stop();
           Future.delayed(const Duration(milliseconds: 800), () {
             if (!mounted || !context.mounted) return;
@@ -121,6 +125,41 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
                     fontSize: 60.sp,
                   ),
                 ),
+
+                // Candidate details badge if available
+                if (widget.candidate != null) ...[
+                  SizedBox(height: 10.h),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10.r),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 18.r,
+                          backgroundColor: const Color(0xff2F6BFF),
+                          backgroundImage: widget.candidate!.getImageProvider(),
+                          child: widget.candidate!.getImageProvider() == null
+                              ? Icon(Icons.person, color: Colors.white70, size: 24.sp)
+                              : null,
+                        ),
+                        SizedBox(width: 8.w),
+                        Text(
+                          "${widget.candidate!.name} (${widget.candidate!.rollNo})",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 40.sp,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 SizedBox(height: 25.h),
 
@@ -232,7 +271,7 @@ class _FaceRecognitionViewState extends State<FaceRecognitionView>
                       );
                     }
 
-                    return _TipCard();
+                    return Container();
                   },
                 ),
 
@@ -374,7 +413,7 @@ class _CameraCard extends StatelessWidget {
                 },
                 child: Container(
                   width: double.infinity,
-                  height: 380.h,
+                  height: 550.h,
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: BorderRadius.circular(50.r),
@@ -528,36 +567,4 @@ class _CheckItem extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Tip Card Widget
-// ─────────────────────────────────────────
-class _TipCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: const Color(0xff0E2243),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.lightbulb_outline, color: Colors.amberAccent, size: 55.sp),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              'Tip: Ensure proper lighting and look straight into camera for instant candidate verification.',
-              style: TextStyle(
-                color: Colors.white60,
-                fontSize: 55.sp,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+

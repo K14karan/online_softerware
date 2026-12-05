@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
-import 'package:online_exam/feature/auth/splash_screen.dart';
 
 import '../core/theme/theme.dart';
+import '../feature/auth/splash_screen.dart';
 
 
 class ExamKiosk extends StatelessWidget {
@@ -17,11 +17,13 @@ class ExamKiosk extends StatelessWidget {
       builder: (_, child) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
+          title: "Pariksha Kavach",
           theme: AppTheme.darkTheme,
           home: child,
         );
       },
-      child: const SplashScreen(),
+       child: const SplashScreen(),
+
     );
   }
 }

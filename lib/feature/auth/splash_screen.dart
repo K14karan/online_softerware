@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import '../printer/paper_submission_screen.dart';
+import '../printer/printing_screen.dart';
 import '../qrCode/presentation/qr_code_screen.dart';
+import 'choose_mode.dart';
+
+
+
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -35,9 +39,27 @@ class _SplashScreenState extends State<SplashScreen>
 
     Future.delayed(const Duration(seconds: 3), () {
       if (!mounted) return;
+      // Navigator.push(
+      //   context,
+      //  MaterialPageRoute(builder: (_) => const QrCodeScreen()),
+      //        // MaterialPageRoute(builder: (_) => const PrintingScreen()),
+      //  //     MaterialPageRoute(builder: (_) => const FingerprintScreen()),
+      //  );
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const QrCodeScreen()),
+        MaterialPageRoute(
+          builder: (_) => ExamModePage(
+            onModeSelected: (examType) {
+              debugPrint('Selected Mode: $examType');
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => QrCodeScreen(examType: examType),
+                ),
+              );
+            },
+          ),
+        ),
       );
     });
   }
@@ -51,75 +73,22 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xff061C3D),
+      backgroundColor: Colors.white,
       body: FadeTransition(
         opacity: opacityAnimation,
         child: ScaleTransition(
           scale: scaleAnimation,
           child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(height: 35),
-
-                const Text(
-                  "Welcome To",
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 18,
-                    letterSpacing: 2,
-                  ),
-                ),
-
-                const SizedBox(height: 15),
-
-                const Text(
-                  "RSS Infotech Pvt Ltd",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 30,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                const Text(
-                  "Private Limited",
-                  style: TextStyle(color: Color(0xff9AA7BD), fontSize: 18),
-                ),
-
-                const SizedBox(height: 25),
-
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white10,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text(
-                    "Building Digital Solutions",
-                    style: TextStyle(color: Colors.white, letterSpacing: 1),
-                  ),
-                ),
-              ],
+            child: Image.asset(
+              // "assets/pariksha.jpg",
+              "assets/appLogo.png",
+              height: 350,
+              width: 350,
             ),
           ),
         )
       ),
 
-      bottomNavigationBar: const Padding(
-        padding: EdgeInsets.only(bottom: 25),
-        child: Text(
-          "Innovate • Develop • Deliver",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white54, letterSpacing: 1.5),
-        ),
-      ),
     );
   }
 }

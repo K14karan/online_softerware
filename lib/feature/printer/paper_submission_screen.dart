@@ -3,34 +3,86 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
+import 'package:online_exam/feature/admitCard/model/candidate_model.dart';
 import 'package:online_exam/feature/qrCode/presentation/qr_code_screen.dart';
+import 'package:online_exam/feature/sheet.dart';
+
+import '../../core/services/voice_service.dart';
 
 import 'service/epson_scanner_service.dart';
 import 'service/receipt_printer_service.dart';
+import 'service/submission_storage_service.dart';
 
 class PaperSubmissionScreen extends StatefulWidget {
-  final String candidateName;
-  final String rollNo;
-  final String submissionId;
-  final String dob;
-  final String examName;
-  final String agencyName;
-  final String centerName;
-  final String hallNo;
-  final String questionPaperNo;
+  final CandidateModel? candidate;
+  final String? _candidateName;
+  final String? _rollNo;
+  final String? _submissionId;
+  final String? _dob;
+  final String? _examName;
+  final String? _agencyName;
+  final String? _centerName;
+  final String? _hallNo;
+  final String? _questionPaperNo;
 
   const PaperSubmissionScreen({
     super.key,
-    this.candidateName = "Lakshay",
-    this.rollNo = "6242805",
-    this.submissionId = "SBKL301Z",
-    this.dob = "01/01/1999",
-    this.examName = "NEET EXAMINATION 2026",
-    this.agencyName = "NATIONAL TESTING AGENCY",
-    this.centerName = "GBSS PUBLIC SCHOOL, CIVIL LINES\nDELHI 110054",
-    this.hallNo = "3",
-    this.questionPaperNo = "78",
-  });
+    this.candidate,
+    String? candidateName,
+    String? rollNo,
+    String? submissionId,
+    String? dob,
+    String? examName,
+    String? agencyName,
+    String? centerName,
+    String? hallNo,
+    String? questionPaperNo,
+  }) : _candidateName = candidateName,
+       _rollNo = rollNo,
+       _submissionId = submissionId,
+       _dob = dob,
+       _examName = examName,
+       _agencyName = agencyName,
+       _centerName = centerName,
+       _hallNo = hallNo,
+       _questionPaperNo = questionPaperNo;
+
+  String get candidateName => candidate?.name.isNotEmpty == true
+      ? candidate!.name
+      : (_candidateName?.isNotEmpty == true ? _candidateName! : "Candidate");
+
+  String get rollNo => candidate?.rollNo.isNotEmpty == true
+      ? candidate!.rollNo
+      : (_rollNo ?? "");
+
+  String get submissionId =>
+      _submissionId ??
+      (rollNo.isNotEmpty
+          ? "SUB-$rollNo"
+          : "SUB-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}");
+
+  String get dob =>
+      candidate?.dob.isNotEmpty == true ? candidate!.dob : (_dob ?? "");
+
+  String get examName => candidate?.examination.isNotEmpty == true
+      ? candidate!.examination
+      : (_examName ?? "EXAMINATION 2026");
+
+  String get agencyName => _agencyName ?? "Bhartiya Parikshaa Products";
+
+  // String get centerName =>
+  //     candidate?.centre.isNotEmpty == true
+  //         ? candidate!.centre
+  //         : (_centerName ?? "Exam Centre");
+  String get centerName => candidate?.centre.isNotEmpty == true
+      ? "BPP Zone Noida"
+      : (_centerName ?? "Exam Centre");
+
+  String get hallNo => candidate?.room.isNotEmpty == true
+      ? candidate!.room
+      : (_hallNo ?? "0019");
+
+  String get questionPaperNo => _questionPaperNo ?? "01";
 
   @override
   State<PaperSubmissionScreen> createState() => _PaperSubmissionScreenState();
@@ -38,211 +90,249 @@ class PaperSubmissionScreen extends StatefulWidget {
 
 class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
     with WidgetsBindingObserver {
+  String get candidateName => widget.candidateName;
+  String get rollNo => widget.rollNo;
+  String get submissionId => widget.submissionId;
+  String get dob => widget.dob;
+  String get examName => widget.examName;
+  String get agencyName => widget.agencyName;
+  String get centerName => widget.centerName;
+  String get hallNo => widget.hallNo;
+  String get questionPaperNo => widget.questionPaperNo;
   double _progress = 0.0;
   bool _isSubmitting = false;
   bool _completed = false;
   bool _printed = false;
   bool _isPrinting = false;
-  String? _lastPrintStatus;
   Timer? _timer;
 
-  // Epson Smart Panel State
-  bool _isEpsonInstalled = false;
-  bool _hasAutoLaunched = false;
-  bool _isAutoAttached = false;
-  DateTime? _lastLaunchTime;
+  // Epson USB Scanner State
+  bool _isUsbScannerConnected = false;
+  String _usbScannerModel = "Epson ES-60W";
+  bool _isScanningUsb = false;
+  String? _scanStatusMessage;
+
+  // Attached File State
   PlatformFile? _scannedFile;
 
   @override
   void initState() {
     super.initState();
+    VoiceService.instance.play(VoiceService.submission, owner: this);
     WidgetsBinding.instance.addObserver(this);
-    _checkEpsonAppStatus(autoLaunch: true);
+    _checkUsbScannerConnection();
+    SubmissionStorageService.initStorageDirectory();
   }
 
+  String? selectedType;
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    debugPrint('📱 [PaperSubmissionScreen] App Lifecycle State Changed: $state');
+    debugPrint(
+      '📱 [PaperSubmissionScreen] App Lifecycle State Changed: $state',
+    );
     if (state == AppLifecycleState.resumed) {
-      debugPrint('🔄 [PaperSubmissionScreen] App Resumed! Checking for newly scanned documents...');
-      EpsonScannerService.hideOverlayBanner();
-      _checkAndAutoAttachRecentScan();
+      _checkUsbScannerConnection();
     }
   }
 
-  Timer? _pollingTimer;
-
-  void _startFolderPolling() {
-    debugPrint('🔄 [PaperSubmissionScreen] Starting background folder polling timer (1.5s interval)...');
-    _pollingTimer?.cancel();
-    _pollingTimer =
-        Timer.periodic(const Duration(milliseconds: 1500), (timer) {
-      if (_scannedFile != null || _completed || !mounted) {
-        debugPrint('⏹️ [PaperSubmissionScreen] Stopping polling timer (attached: ${_scannedFile != null}, completed: $_completed)');
-        timer.cancel();
-        return;
-      }
-      debugPrint('⏱️ [PaperSubmissionScreen] Folder polling tick...');
-      _checkAndAutoAttachRecentScan();
-    });
-  }
-
-  void _stopFolderPolling() {
-    debugPrint('⏹️ [PaperSubmissionScreen] Stopping folder polling.');
-    _pollingTimer?.cancel();
-    _pollingTimer = null;
-  }
-
-  Future<void> _checkAndAutoAttachRecentScan() async {
-    if (!mounted || _scannedFile != null || _completed) return;
-
-    final recentFile = await EpsonScannerService.findRecentScannedDocument(
-      sinceTime: _lastLaunchTime ??
-          DateTime.now().subtract(const Duration(minutes: 10)),
-    );
-
-    if (recentFile != null && mounted && _scannedFile == null) {
-      debugPrint('🎉 [PaperSubmissionScreen] Scanned file auto-detected: ${recentFile.name} (${recentFile.path})');
-      _stopFolderPolling();
-      
-      // Auto-bring online_exam app back to foreground!
-      await EpsonScannerService.bringAppToForeground();
-
-      setState(() {
-        _scannedFile = recentFile;
-        _isAutoAttached = true;
-      });
-
+  /// Checks if Epson scanner is physically connected via USB OTG
+  Future<void> _checkUsbScannerConnection() async {
+    try {
+      final info = await EpsonScannerService.getUsbScannerInfo();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.white, size: 24),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "📄 Exam Paper Auto-Detected! Submitting...",
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                    Text(
-                      "File: ${recentFile.name} (${(recentFile.size / 1024).toStringAsFixed(1)} KB)",
-                      style:
-                          const TextStyle(fontSize: 12, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xff10B981),
-          duration: const Duration(seconds: 4),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-
-      // Auto-start final submission and thermal receipt print after 1 second
-      debugPrint('🚀 [PaperSubmissionScreen] Scheduling auto-submission in 1 second...');
-      Future.delayed(const Duration(milliseconds: 1000), () {
-        if (mounted && !_isSubmitting && !_completed) {
-          debugPrint('⚡ [PaperSubmissionScreen] Triggering auto-submission now!');
-          _startFinalSubmission();
+      setState(() {
+        _isUsbScannerConnected = info['connected'] == true;
+        if (info['productName'] != null &&
+            info['productName'].toString().isNotEmpty) {
+          _usbScannerModel = info['productName'].toString();
         }
       });
+      debugPrint(
+        '🔌 [PaperSubmissionScreen] USB Scanner connected: $_isUsbScannerConnected ($_usbScannerModel)',
+      );
+    } catch (e) {
+      debugPrint('⚠️ [PaperSubmissionScreen] Error checking USB scanner: $e');
     }
   }
 
-  Future<void> _checkEpsonAppStatus({bool autoLaunch = false}) async {
-    final installed = await EpsonScannerService.isSmartPanelInstalled();
-    if (!mounted) return;
+  /// Directly scans sheet from connected Epson scanner via USB OTG SDK
+  Future<void> _startUsbScan() async {
+    if (_isScanningUsb || _isSubmitting || _completed) return;
+
+    if (selectedType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please select type (Answer Sheet / OMR Sheet) first!"),
+          backgroundColor: Color(0xffEF4444),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
 
     setState(() {
-      _isEpsonInstalled = installed;
+      _isScanningUsb = true;
+      _scanStatusMessage = "Connecting to $_usbScannerModel...";
     });
 
-    // Automatically launch Epson app if installed and not yet attached/launched
-    if (installed && autoLaunch && !_hasAutoLaunched && _scannedFile == null) {
-      _hasAutoLaunched = true;
-      await Future.delayed(const Duration(milliseconds: 300));
-      if (mounted) {
-        _launchEpsonSmartPanel();
+    try {
+      setState(() {
+        _scanStatusMessage = "Feeding & scanning exam sheet...";
+      });
+
+      final file = await EpsonScannerService.scanViaUsb(
+        dpi: 200,
+        isColor: true,
+        candidateName: candidateName,
+        rollNo: rollNo,
+      );
+
+      if (file != null && mounted) {
+        setState(() {
+          _scannedFile = file;
+          _isScanningUsb = false;
+          _scanStatusMessage = null;
+        });
+
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "📄 Exam Paper Scanned Successfully via USB!",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(
+                        "File: ${file.name} (${(file.size / 1024).toStringAsFixed(1)} KB)",
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xff10B981),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+
+        // Auto-start final submission and thermal receipt print after 1 second
+        debugPrint(
+          '🚀 [PaperSubmissionScreen] Scheduling auto-submission in 1 second...',
+        );
+        Future.delayed(const Duration(milliseconds: 1000), () {
+          if (mounted && !_isSubmitting && !_completed) {
+            debugPrint(
+              '⚡ [PaperSubmissionScreen] Triggering auto-submission now!',
+            );
+            _startFinalSubmission();
+          }
+        });
+      } else {
+        throw Exception("No file returned from scanner");
       }
+    } catch (e) {
+      debugPrint('❌ [PaperSubmissionScreen] USB Scan failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _isScanningUsb = false;
+        _scanStatusMessage = null;
+      });
+
+      String errorMsg = e
+          .toString()
+          .replaceAll("Exception: ", "")
+          .replaceAll("PlatformException(SCAN_ERROR, ", "")
+          .replaceAll(", null, null)", "");
+
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.error_outline_rounded, color: Color(0xffEF4444)),
+              SizedBox(width: 8),
+              Text("Scanner Alert"),
+            ],
+          ),
+          content: Text(errorMsg),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _checkUsbScannerConnection();
+              },
+              child: const Text("OK"),
+            ),
+          ],
+        ),
+      );
     }
   }
 
-  Future<void> _launchEpsonSmartPanel() async {
-    _lastLaunchTime = DateTime.now();
-    _startFolderPolling();
-    final launched = await EpsonScannerService.launchSmartPanel();
-    if (launched) {
-      EpsonScannerService.showOverlayBanner();
-    }
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
+  void _showConnectUsbDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
           children: [
-            Icon(
-              launched ? Icons.scanner : Icons.open_in_new,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                launched
-                    ? "Opening Epson DocumentScan... Connect ES-60W via Wi-Fi & Scan."
-                    : "Epson DocumentScan not found. Opening Play Store...",
+            Text(
+              "USB Scanner Required",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
         ),
-        backgroundColor: launched
-            ? const Color(0xff2F6BFF)
-            : const Color(0xffF59E0B),
-        duration: const Duration(seconds: 4),
+        content: const Text(
+          "Please plug the Scanner into the tablet using the USB OTG adapter and turn the scanner ON. "
+          "If a system prompt appears asking for USB permission, tap 'OK'.",
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _checkUsbScannerConnection();
+            },
+            child: const Text("Check Again"),
+          ),
+        ],
       ),
     );
-
-    // Refresh installation status after user returns
-    await _checkEpsonAppStatus(autoLaunch: false);
-  }
-
-  Future<void> _pickScannedPdf() async {
-    final file = await EpsonScannerService.pickScannedDocument();
-    if (file != null && mounted) {
-      setState(() {
-        _scannedFile = file;
-        _isAutoAttached = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  "Exam Paper Attached: ${file.name} (${(file.size / 1024).toStringAsFixed(1)} KB)",
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xff22C55E),
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    }
   }
 
   void _startFinalSubmission() {
@@ -275,6 +365,20 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
           _completed = true;
           _isSubmitting = false;
           timer.cancel();
+          VoiceService.instance.stop(owner: this);
+
+          // Automatically persist submission record & copy PDF to device internal storage
+          SubmissionStorageService.saveSubmission(
+            candidateName: candidateName,
+            rollNo: rollNo,
+            submissionId: submissionId,
+            dob: dob,
+            examName: examName,
+            centerName: centerName,
+            hallNo: hallNo,
+            questionPaperNo: questionPaperNo,
+            scannedFile: _scannedFile,
+          );
 
           // Auto-print thermal receipt on successful submission
           if (!_printed) {
@@ -291,8 +395,9 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
 
     setState(() {
       _isPrinting = true;
-      _lastPrintStatus = "Sending to thermal printer...";
     });
+    final receiptVoice =
+        VoiceService.instance.play(VoiceService.receipt, owner: this);
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -317,15 +422,14 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
     );
 
     final result = await ReceiptPrinterService.printExamReceipt(
-      candidateName: widget.candidateName,
-      rollNo: widget.rollNo,
-      submissionId: widget.submissionId,
-      dob: widget.dob,
-      examName: widget.examName,
-      agencyName: widget.agencyName,
-      centerName: widget.centerName,
-      hallNo: widget.hallNo,
-      questionPaperNo: widget.questionPaperNo,
+      candidateName: candidateName,
+      rollNo: rollNo,
+      submissionId: submissionId,
+      dob: dob,
+      examName: examName,
+      agencyName: agencyName,
+      centerName: centerName,
+      apmSerialNo: "001",
     );
 
     if (!mounted) return;
@@ -333,21 +437,25 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
 
     setState(() {
       _isPrinting = false;
-      _lastPrintStatus = result.isSuccess ? "Print Success" : result.message;
     });
 
     if (result.isSuccess) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(child: Text("Receipt Printed! (${result.message})")),
-            ],
-          ),
-          backgroundColor: const Color(0xff22C55E),
-          duration: const Duration(seconds: 5),
+      // Let the receipt prompt finish so the next screen's prompt
+      // doesn't cut it off mid-sentence.
+      await receiptVoice.timeout(const Duration(seconds: 5), onTimeout: () {});
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => selectedType == 'paper'
+              ? SuccessfulScreen(
+                  answerSheetPath: _scannedFile?.path,
+                  candidateName: candidateName,
+                  rollNo: rollNo,
+                  examName: examName,
+                )
+              : const SuccessfulScreen(),
         ),
       );
     } else {
@@ -374,8 +482,7 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
 
   @override
   void dispose() {
-    EpsonScannerService.hideOverlayBanner();
-    _stopFolderPolling();
+    VoiceService.instance.stop(owner: this);
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
@@ -385,260 +492,390 @@ class _PaperSubmissionScreenState extends State<PaperSubmissionScreen>
   Widget build(BuildContext context) {
     final percent = (_progress * 100).toInt();
 
-    return Scaffold(
-      backgroundColor: const Color(0xff081B3B),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: 40.w, vertical: 24.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(height: 10.h),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const QrCodeScreen(isSubmitting: true),
+          ),
+          (route) => false,
+        );
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xff081B3B),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(height: 10.h),
 
-                  // ── Hardware Integration Header Badge ──
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 24.w,
-                      vertical: 10.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xff1E293B),
-                      borderRadius: BorderRadius.circular(30.r),
-                      border: Border.all(
-                        color: const Color(0xff3B82F6).withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.print_outlined,
-                          color: Color(0xff60A5FA),
-                          size: 18,
+                    // ── Scanned Candidate Profile Banner ──
+                    if (widget.candidate != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: EdgeInsets.only(bottom: 16.h),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 20.w,
+                          vertical: 12.h,
                         ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          "EPSON ES-60W SCANNER INTEGRATION",
-                          style: TextStyle(
-                            color: const Color(0xff93C5FD),
-                            fontSize: 48.sp,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
+                        decoration: BoxDecoration(
+                          color: const Color(0xff0E2243),
+                          borderRadius: BorderRadius.circular(16.r),
+                          border: Border.all(
+                            color: const Color(
+                              0xff3B82F6,
+                            ).withValues(alpha: 0.4),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 36.r,
+                              backgroundColor: const Color(0xff2F6BFF),
+                              backgroundImage: widget.candidate!
+                                  .getImageProvider(),
+                              child:
+                                  widget.candidate!.getImageProvider() == null
+                                  ? const Icon(
+                                      Icons.person,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                            SizedBox(width: 14.w),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    candidateName,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 54.sp,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2.h),
+                                  Text(
+                                    "Roll: $rollNo | $examName",
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 42.sp,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
-                  SizedBox(height: 20.h),
+                    // ── Upload / Completion Icon ──
+                    _UploadIcon(completed: _completed),
 
-                  // ── Upload / Completion Icon ──
-                  _UploadIcon(completed: _completed),
+                    SizedBox(height: 20.h),
 
-                  SizedBox(height: 20.h),
-
-                  // ── Title ──
-                  Text(
-                    _completed
-                        ? 'Exam Paper Submitted\nSuccessfully!'
-                        : 'Submit Exam Answer Sheet',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 90.sp,
-                      fontWeight: FontWeight.bold,
-                      height: 1.3,
-                    ),
-                  ),
-
-                  SizedBox(height: 8.h),
-
-                  Text(
-                    _completed
-                        ? 'Your scanned exam paper & thermal receipt have been processed.'
-                        : 'Scan exam sheet using Epson ES-60W Scanner & submit.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54, fontSize: 58.sp),
-                  ),
-
-                  SizedBox(height: 24.h),
-
-                  // ── Progress Bar & Percentage (Only when submitting or complete) ──
-                  if (_isSubmitting || _completed) ...[
-                    _ProgressBar(progress: _progress),
-                    SizedBox(height: 10.h),
+                    // ── Title ──
                     Text(
-                      '$percent%',
+                      _completed
+                          ? 'Exam Paper Submitted\nSuccessfully!'
+                          : 'Submit Exam Answer Sheet',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 90.sp,
                         fontWeight: FontWeight.bold,
+                        height: 1.3,
                       ),
                     ),
-                    SizedBox(height: 20.h),
-                  ],
 
-                  // ── Epson DocumentScan Integration Steps (When not finished) ──
-                  if (!_completed) ...[
-                    // Step 1 Card: Launch Epson DocumentScan App
-                    _StepCard(
-                      stepNumber: "STEP 1",
-                      title: "Launch Epson DocumentScan",
-                      subtitle: _isEpsonInstalled
-                          ? "Epson DocumentScan app detected. Auto-launching scanner app..."
-                          : "Epson DocumentScan app not found. Tap to open Play Store and install.",
-                      icon: Icons.scanner_rounded,
-                      buttonText: _isEpsonInstalled
-                          ? "Re-open Epson DocumentScan"
-                          : "Install from Play Store",
-                      badgeText: _isEpsonInstalled
-                          ? "INSTALLED"
-                          : "NOT INSTALLED",
-                      badgeColor: _isEpsonInstalled
-                          ? const Color(0xff10B981)
-                          : const Color(0xffEF4444),
-                      onPressed: _launchEpsonSmartPanel,
+
+                    SizedBox(height: 8.h),
+                    DropdownButtonFormField<String>(
+                      value: selectedType,
+                      dropdownColor: const Color(0xff0E2243),
+                      style: const TextStyle(color: Colors.white),
+                      iconEnabledColor: Colors.white70,
+                      decoration: const InputDecoration(
+                        labelText: 'Select Type',
+                        labelStyle: TextStyle(color: Colors.white70),
+                        border: OutlineInputBorder(),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(color: Colors.white38),
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'paper', child: Text('Answer Sheet')),
+                        DropdownMenuItem(
+                          value: 'omr_sheet',
+                          child: Text('OMR Sheet'),
+                        ),
+                      ],
+                      // Lock the type once scanning/submission has started
+                      onChanged: (_isScanningUsb || _isSubmitting || _completed)
+                          ? null
+                          : (value) {
+                              setState(() {
+                                selectedType = value;
+                              });
+                            },
                     ),
+                    SizedBox(height: 8.h),
 
-                    SizedBox(height: 16.h),
-
-                    // Step 2 Card: Pick Scanned Exam PDF
-                    _StepCard(
-                      stepNumber: "STEP 2",
-                      title: "Attach Scanned Exam Document",
-                      subtitle: _scannedFile != null
-                          ? "File Attached: ${_scannedFile!.name} (${(_scannedFile!.size / 1024).toStringAsFixed(1)} KB)"
-                          : "Select the PDF/Image generated by Epson DocumentScan.",
-                      icon: Icons.attach_file_rounded,
-                      buttonText: _scannedFile != null
-                          ? "Change Attached File"
-                          : "Select Scanned PDF",
-                      badgeText: _scannedFile != null
-                          ? (_isAutoAttached ? "AUTO-ATTACHED" : "ATTACHED")
-                          : "FILE REQUIRED",
-                      badgeColor: _scannedFile != null
-                          ? const Color(0xff10B981)
-                          : const Color(0xff64748B),
-                      onPressed: _pickScannedPdf,
+                    Text(
+                      _completed
+                          ? 'Your scanned exam paper & thermal receipt have been processed.'
+                          : '',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, fontSize: 58.sp),
                     ),
 
                     SizedBox(height: 24.h),
 
-                    // Step 3: Final Submit Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 60.h,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _scannedFile != null
-                              ? const Color(0xff10B981)
-                              : const Color(0xff334155),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14.r),
-                          ),
-                          elevation: 4,
+                    // ── Progress Bar & Percentage (Only when submitting or complete) ──
+                    if (_isSubmitting || _completed) ...[
+                      _ProgressBar(progress: _progress),
+                      SizedBox(height: 10.h),
+                      Text(
+                        '$percent%',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 90.sp,
+                          fontWeight: FontWeight.bold,
                         ),
-                        onPressed: _scannedFile != null && !_isSubmitting
-                            ? _startFinalSubmission
-                            : null,
-                        icon: _isSubmitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
+                      ),
+                      SizedBox(height: 20.h),
+                    ],
+
+                    // ── Epson USB Scanner Integration Steps (When not finished) ──
+                    if (!_completed) ...[
+                      // USB Scanner Connection Banner
+                      Container(
+                        margin: EdgeInsets.only(bottom: 16.h),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 12.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isUsbScannerConnected
+                              ? const Color(0xff064E3B)
+                              : const Color(0xff1E293B),
+                          borderRadius: BorderRadius.circular(14.r),
+                          border: Border.all(
+                            color: _isUsbScannerConnected
+                                ? const Color(0xff10B981)
+                                : const Color(0xff475569),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _isUsbScannerConnected
+                                  ? Icons.usb_rounded
+                                  : Icons.usb_off_rounded,
+                              color: _isUsbScannerConnected
+                                  ? const Color(0xff34D399)
+                                  : const Color(0xff94A3B8),
+                              size: 26,
+                            ),
+                            SizedBox(width: 12.w),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _isUsbScannerConnected
+                                        ? "USB Scanner Connected: $_usbScannerModel"
+                                        : "Scanner Not Detected on USB",
+                                    style: TextStyle(
+                                      color: _isUsbScannerConnected
+                                          ? const Color(0xffA7F3D0)
+                                          : const Color(0xffF1F5F9),
+                                      fontSize: 52.sp,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2.h),
+                                  Text(
+                                    _isUsbScannerConnected
+                                        ? "Ready for direct in-app scanning via OTG."
+                                        : "Connect  with USB OTG cable & turn ON.",
+                                    style: TextStyle(
+                                      color: _isUsbScannerConnected
+                                          ? const Color(0xff6EE7B7)
+                                          : const Color(0xff94A3B8),
+                                      fontSize: 44.sp,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.refresh,
+                                color: Colors.white70,
+                                size: 22,
+                              ),
+                              tooltip: "Refresh Scanner Connection",
+                              onPressed: _checkUsbScannerConnection,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Step 1: In-App USB Document Scan
+                      if (_isScanningUsb) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(24.w),
+                          decoration: BoxDecoration(
+                            color: const Color(0xff0F172A),
+                            borderRadius: BorderRadius.circular(16.r),
+                            border: Border.all(
+                              color: const Color(0xff2563EB),
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              const SizedBox(
+                                width: 36,
+                                height: 36,
                                 child: CircularProgressIndicator(
+                                  color: Color(0xff3B82F6),
+                                  strokeWidth: 3,
+                                ),
+                              ),
+                              SizedBox(height: 16.h),
+                              Text(
+                                _scanStatusMessage ?? "Scanning in progress...",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 58.sp,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: 6.h),
+                              Text(
+                                "Please keep the sheet straight in the scanner feeder.",
+                                style: TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 46.sp,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 16.h),
+                      ] else ...[
+                        _StepCard(
+                          stepNumber: "SCAN & SUBMIT",
+                          title: _scannedFile != null ? "" : "",
+                          subtitle: _scannedFile != null
+                              ? "File: ${_scannedFile!.name} (${(_scannedFile!.size / 1024).toStringAsFixed(1)} KB)"
+                              : (_isUsbScannerConnected ? "" : ""),
+                          // icon: _scannedFile != null
+                          //     ? Icons.check_circle_outline_rounded
+                          //     : Icons.scanner_rounded,
+                          buttonText: _scannedFile != null
+                              ? "Re-scan Paper (USB)"
+                              : (_isUsbScannerConnected
+                                    ? "Click Here to Scan & Submit"
+                                    : "Please Connect Scanner & Try Again"),
+                          badgeText: _scannedFile != null
+                              ? "SCANNED & ATTACHED"
+                              : (_isUsbScannerConnected
+                                    ? "READY TO SCAN"
+                                    : "USB NOT DETECTED"),
+                          badgeColor:
+                              (_scannedFile != null || _isUsbScannerConnected)
+                              ? const Color(0xff10B981)
+                              : const Color(0xffF59E0B),
+                          onPressed: _isUsbScannerConnected
+                              ? _startUsbScan
+                              : _showConnectUsbDialog,
+                        ),
+                        SizedBox(height: 16.h),
+                      ],
+                    ],
+                    SizedBox(height: 25),
+                    // ── Checklist & Confirmation Cards (When Complete) ──
+                    if (_completed) ...[
+                      _ChecklistCard(answerCollected: true, uploaded: true),
+                      SizedBox(height: 20.h),
+
+                      // Manual Re-print button
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xff2F6BFF),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 40.w,
+                            vertical: 14.h,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                        ),
+                        onPressed: _isPrinting ? null : _triggerReceiptPrint,
+                        icon: _isPrinting
+                            ? SizedBox(
+                                width: 50.w,
+                                height: 50.w,
+                                child: const CircularProgressIndicator(
                                   color: Colors.white,
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(
-                                Icons.cloud_upload,
-                                color: Colors.white,
-                              ),
+                            : const Icon(Icons.print, color: Colors.white),
                         label: Text(
-                          _isSubmitting
-                              ? "Submitting Paper..."
-                              : "STEP 3 - SUBMIT EXAM & PRINT RECEIPT",
+                          _isPrinting ? "Printing..." : "Print Receipt Again",
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 60.sp,
+                            fontSize: 62.sp,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                  SizedBox(height: 25),
-                  // ── Checklist & Confirmation Cards (When Complete) ──
-                  if (_completed) ...[
-                    _ChecklistCard(answerCollected: true, uploaded: true),
-                    SizedBox(height: 20.h),
-                    _SubmissionConfirmedCard(
-                      candidateName: widget.candidateName,
-                      rollNo: widget.rollNo,
-                      submissionId: widget.submissionId,
-                      fileName: _scannedFile?.name ?? "Exam_AnswerSheet.pdf",
-                    ),
-                    SizedBox(height: 20.h),
-
-                    // Manual Re-print button
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xff2F6BFF),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 40.w,
-                          vertical: 14.h,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                      ),
-                      onPressed: _isPrinting ? null : _triggerReceiptPrint,
-                      icon: _isPrinting
-                          ? SizedBox(
-                              width: 50.w,
-                              height: 50.w,
-                              child: const CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Icon(Icons.print, color: Colors.white),
-                      label: Text(
-                        _isPrinting ? "Printing..." : "Print Receipt Again",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 62.sp,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-
-                    if (_lastPrintStatus != null) ...[
-                      SizedBox(height: 10.h),
-                      Text(
-                        _lastPrintStatus!,
-                        style: TextStyle(
-                          color: _lastPrintStatus!.contains("Success")
-                              ? const Color(0xff22C55E)
-                              : Colors.amberAccent,
-                          fontSize: 52.sp,
-                        ),
-                      ),
                     ],
+
+                    SizedBox(height: 30.h),
                   ],
-
-                  SizedBox(height: 30.h),
-                ],
+                ),
               ),
-            ),
 
-            // ── Logout Button (top-right, only when complete) ──
-            if (_completed)
-              Positioned(top: 16.h, right: 36.w, child: _LogoutButton()),
-          ],
+              // ── Top Bar Navigation ──
+              // else
+              //   Positioned(
+              //     top: 16.h,
+              //     left: 20.w,
+              //     child: IconButton(
+              //       icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white70),
+              //       onPressed: () {
+              //         Navigator.pushAndRemoveUntil(
+              //           context,
+              //           MaterialPageRoute(
+              //             builder: (_) => const QrCodeScreen(isSubmitting: true),
+              //           ),
+              //           (route) => false,
+              //         );
+              //       },
+              //     ),
+              //   ),
+            ],
+          ),
         ),
       ),
     );
@@ -652,7 +889,7 @@ class _StepCard extends StatelessWidget {
   final String stepNumber;
   final String title;
   final String subtitle;
-  final IconData icon;
+  // final IconData icon;
   final String buttonText;
   final String badgeText;
   final Color badgeColor;
@@ -662,7 +899,7 @@ class _StepCard extends StatelessWidget {
     required this.stepNumber,
     required this.title,
     required this.subtitle,
-    required this.icon,
+    // required this.icon,
     required this.buttonText,
     required this.badgeText,
     required this.badgeColor,
@@ -728,22 +965,23 @@ class _StepCard extends StatelessWidget {
           SizedBox(height: 12.h),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              Icon(icon, color: Colors.white, size: 30),
+              // Icon(icon, color: Colors.white, size: 30),
               SizedBox(width: 14.w),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 68.sp,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
+                    // Text(
+                    //   title,
+                    //   style: TextStyle(
+                    //     color: Colors.white,
+                    //     fontSize: 68.sp,
+                    //     fontWeight: FontWeight.bold,
+                    //   ),
+                    // ),
+                    // SizedBox(height: 4.h),
                     Text(
                       subtitle,
                       style: TextStyle(color: Colors.white60, fontSize: 54.sp),
@@ -754,24 +992,54 @@ class _StepCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: 16.h),
+
+          // Align(
+          //   alignment: AlignmentGeometry.center,
+          //   child: ElevatedButton.icon(
+          //
+          //     style: ElevatedButton.styleFrom(
+          //       backgroundColor: const Color(0xff2563EB),
+          //       shape: RoundedRectangleBorder(
+          //         borderRadius: BorderRadius.circular(10.r),
+          //       ),
+          //       padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
+          //     ),
+          //     onPressed: onPressed,
+          //     icon: const Icon(Icons.arrow_forward, color: Colors.white),
+          //     label: Text(
+          //       buttonText,
+          //       style: TextStyle(
+          //         color: Colors.white,
+          //         fontSize: 54.sp,
+          //         fontWeight: FontWeight.bold,
+          //       ),
+          //     ),
+          //   ),
+          // ),
           Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xff2563EB),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.r),
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xff2563EB),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 24.w,
+                    vertical: 10.h,
+                  ),
                 ),
-                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
-              ),
-              onPressed: onPressed,
-              icon: const Icon(Icons.arrow_forward, color: Colors.white),
-              label: Text(
-                buttonText,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 54.sp,
-                  fontWeight: FontWeight.bold,
+                onPressed: onPressed,
+                icon: const Icon(Icons.arrow_forward, color: Colors.white),
+                label: Text(
+                  buttonText,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 54.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -870,10 +1138,6 @@ class _ChecklistCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _CheckRow(
-            label: 'Epson ES-60W Document Scanned',
-            done: answerCollected,
-          ),
           _CheckRow(label: 'Answer Sheet Uploaded to Server', done: uploaded),
         ],
       ),
@@ -906,141 +1170,12 @@ class _CheckRow extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: done ? Colors.white : Colors.white54,
+              color: done ? Colors.green : Colors.white54,
+              fontWeight: FontWeight.w900,
               fontSize: 62.sp,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────
-// Submission Confirmed Card
-// ─────────────────────────────────────────
-class _SubmissionConfirmedCard extends StatelessWidget {
-  final String candidateName;
-  final String rollNo;
-  final String submissionId;
-  final String fileName;
-
-  const _SubmissionConfirmedCard({
-    required this.candidateName,
-    required this.rollNo,
-    required this.submissionId,
-    required this.fileName,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final dateStr =
-        '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}, '
-        '${(now.hour % 12 == 0 ? 12 : now.hour % 12).toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} '
-        '${now.hour < 12 ? 'AM' : 'PM'}';
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(30.w),
-      decoration: BoxDecoration(
-        color: const Color(0xff0F1E12),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: const Color(0xff22C55E).withValues(alpha: 0.4),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.check_circle,
-                color: const Color(0xff22C55E),
-                size: 55.sp,
-              ),
-              SizedBox(width: 8.w),
-              Text(
-                'SUBMISSION CONFIRMED',
-                style: TextStyle(
-                  color: const Color(0xff22C55E),
-                  fontSize: 58.sp,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Candidate: $candidateName',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 62.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            'Roll No: $rollNo',
-            style: TextStyle(color: Colors.white70, fontSize: 60.sp),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            'SubmissionID: $submissionId',
-            style: TextStyle(
-              color: const Color(0xff22C55E),
-              fontSize: 62.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            'Attached Document: $fileName',
-            style: TextStyle(color: Colors.white70, fontSize: 54.sp),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            dateStr,
-            style: TextStyle(color: Colors.white54, fontSize: 60.sp),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────
-// Logout Button
-// ─────────────────────────────────────────
-class _LogoutButton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ElevatedButton.icon(
-      onPressed: () {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const QrCodeScreen()),
-          (route) => false,
-        );
-      },
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xffDC2626),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10.r),
-        ),
-        padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 8.h),
-      ),
-      icon: Icon(Icons.logout, color: Colors.white, size: 70.sp),
-      label: Text(
-        'Logout',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 62.sp,
-          fontWeight: FontWeight.bold,
-        ),
       ),
     );
   }

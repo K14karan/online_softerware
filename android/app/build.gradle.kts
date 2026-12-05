@@ -42,3 +42,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    implementation(files("libs/epsonscansdk-release.aar"))
+    implementation("androidx.appcompat:appcompat:1.6.1")
+}

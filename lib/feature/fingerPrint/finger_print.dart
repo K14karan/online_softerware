@@ -6,6 +6,8 @@ import 'package:online_exam/feature/face_recognition/face_recognition_screen.dar
 import 'package:online_exam/feature/fingerPrint/services/rd_service_helper.dart';
 import 'package:online_exam/feature/fingerPrint/widget/finger_print_card.dart';
 
+import '../../core/services/voice_service.dart';
+
 class FingerprintScreen extends StatefulWidget {
   final bool isSubmitting;
   final CandidateModel? candidate;
@@ -30,9 +32,16 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
   @override
   void initState() {
     super.initState();
+    VoiceService.instance.play(VoiceService.fingerprintScan, owner: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startFingerprintCapture();
     });
+  }
+
+  @override
+  void dispose() {
+    VoiceService.instance.stop(owner: this);
+    super.dispose();
   }
 
   Future<void> _startFingerprintCapture() async {
@@ -60,11 +69,12 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
 
     if (result.isSuccess) {
       HapticFeedback.heavyImpact();
+      VoiceService.instance.stop(owner: this);
       setState(() {
         _isScanning = false;
         _isSuccess = true;
         _pidDataXml = result.rawXml;
-        _statusMessage = "Fingerprint Captured Successfully!";
+        _statusMessage = "Fingerprint Authentication Successful";
       });
 
       debugPrint("Captured Fingerprint PidData XML: $_pidDataXml");
@@ -121,7 +131,7 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
               SizedBox(height: 4.h),
 
               Text(
-                "Mantra MFS110 Optical Scanner",
+                "Double Tap your Finger on Fingerprint Device",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: const Color(0xff00E5FF),
@@ -134,7 +144,10 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
               if (widget.candidate != null) ...[
                 SizedBox(height: 8.h),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 6.h,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10.r),
@@ -143,7 +156,14 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.person, color: Colors.white70, size: 36.sp),
+                      CircleAvatar(
+                        radius: 18.r,
+                        backgroundColor: const Color(0xff2F6BFF),
+                        backgroundImage: widget.candidate!.getImageProvider(),
+                        child: widget.candidate!.getImageProvider() == null
+                            ? Icon(Icons.person, color: Colors.white70, size: 24.sp)
+                            : null,
+                      ),
                       SizedBox(width: 8.w),
                       Text(
                         "${widget.candidate!.name} (${widget.candidate!.rollNo})",
@@ -194,6 +214,7 @@ class _FingerprintScreenState extends State<FingerprintScreen> {
                     ),
                   ),
                 ),
+
             ],
           ),
         ),

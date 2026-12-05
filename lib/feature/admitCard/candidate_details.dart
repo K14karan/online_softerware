@@ -5,6 +5,7 @@ import 'package:online_exam/feature/admitCard/widget/details_card.dart';
 import 'package:online_exam/feature/admitCard/widget/exam_schedule.dart';
 import 'package:online_exam/feature/fingerPrint/finger_print.dart';
 import '../../core/constant/app_colors.dart';
+import '../../core/services/voice_service.dart';
 import 'model/candidate_model.dart';
 import 'widget/profile_card.dart';
 import 'dart:convert';
@@ -30,26 +31,41 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    VoiceService.instance.play(VoiceService.verifyDetails, owner: this);
     loadCandidate();
+  }
+
+  @override
+  void dispose() {
+    VoiceService.instance.stop(owner: this);
+    super.dispose();
   }
 
   Future<void> loadCandidate() async {
     await Future.delayed(const Duration(milliseconds: 400));
 
-    final rawData = widget.qrData.trim();
+    String rawData = widget.qrData.trim();
+    if ((rawData.startsWith('"') && rawData.endsWith('"')) ||
+        (rawData.startsWith("'") && rawData.endsWith("'"))) {
+      rawData = rawData.substring(1, rawData.length - 1).trim();
+    }
+
     if (rawData.isNotEmpty) {
       // 1. Try direct JSON parsing
       try {
         final decoded = jsonDecode(rawData);
-        if (decoded is Map<String, dynamic>) {
-          candidate = CandidateModel.fromJson(decoded);
+        if (decoded is Map) {
+          candidate = CandidateModel.fromJson(
+            Map<String, dynamic>.from(decoded),
+          );
         }
       } catch (e) {
         debugPrint("QR Code is not direct JSON: $e");
       }
 
       // 2. If qrData is a URL, try query parameters or HTTP GET
-      if (candidate == null && (rawData.startsWith('http://') || rawData.startsWith('https://'))) {
+      if (candidate == null &&
+          (rawData.startsWith('http://') || rawData.startsWith('https://'))) {
         try {
           final uri = Uri.parse(rawData);
           if (uri.queryParameters.containsKey('data')) {
@@ -68,7 +84,9 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
             final request = await client.getUrl(uri);
             final response = await request.close();
             if (response.statusCode == 200) {
-              final responseBody = await response.transform(utf8.decoder).join();
+              final responseBody = await response
+                  .transform(utf8.decoder)
+                  .join();
               final decoded = jsonDecode(responseBody);
               if (decoded is Map<String, dynamic>) {
                 candidate = CandidateModel.fromJson(decoded);
@@ -94,11 +112,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (candidate == null) {
@@ -107,10 +121,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
-          ),
+          automaticallyImplyLeading: false,
         ),
         body: Center(
           child: Padding(
@@ -118,7 +129,11 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.qr_code_scanner, color: Colors.amberAccent, size: 70),
+                const Icon(
+                  Icons.qr_code_scanner,
+                  color: Colors.amberAccent,
+                  size: 70,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   "Invalid QR Code Data",
@@ -132,20 +147,23 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
                 Text(
                   "Scanned Data:\n${widget.qrData}",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 60.sp,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 60.sp),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff2F6BFF),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   ),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
-                  label: const Text("Scan Again", style: TextStyle(color: Colors.white)),
+                  label: const Text(
+                    "Scan Again",
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             ),
@@ -156,14 +174,7 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
@@ -200,14 +211,19 @@ class _CandidateDetailsScreenState extends State<CandidateDetailsScreen> {
                   DetailCard(title: "Subject", value: candidate!.subject),
                   DetailCard(title: "Date of Birth", value: candidate!.dob),
                   DetailCard(title: "Exam Centre", value: candidate!.centre),
-                  DetailCard(title: "Room Allotted", value: candidate!.room),
-                  DetailCard(title: "Contact", value: candidate!.contact),
+                  DetailCard(
+                    title: "Father Name",
+                    value: candidate!.fatherName,
+                  ),
+                  DetailCard(title: "Unique ID No", value: candidate!.contact),
                 ],
               ),
               const SizedBox(height: 20),
               ExamScheduleCard(
                 reporting: candidate!.reportingTime,
                 exam: candidate!.examTime,
+                // reporting: "7:30 AM",
+                // exam: "9:00 AM - 10:00 PM",
               ),
               const SizedBox(height: 25),
               CustomButton(
